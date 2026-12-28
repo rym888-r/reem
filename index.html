@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Reem</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0f6b63">
+<meta name="claude:search" content="A daily planner in English: add tasks for work, home, Quran, dua and free time, each with a time, and tick them off. A time-sorted checklist with a progress bar.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+/* ===== 1) الشكل (CSS) ===== */
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef4f3;--card:#fff;--ink:#14302e;--muted:#56706d;--line:#cfdedb;--main:#0f6b63;--on:#fff;
+padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1c1b;--card:#162a28;--ink:#e6f2f0;--muted:#9ab5b1;--line:#2b4441;--main:#5cc7ba;--on:#06201d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1c1b;--card:#162a28;--ink:#e6f2f0;--muted:#9ab5b1;--line:#2b4441;--main:#5cc7ba;--on:#06201d}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Tajawal,Tahoma,sans-serif;line-height:1.6}
+main{max-width:34rem;margin:auto;padding:1.5rem 1rem}
+h1{margin:0;font-size:2rem;font-weight:800}
+p{margin:.2rem 0;color:var(--muted)}
+progress{width:100%;height:.7rem;accent-color:var(--main)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:1rem 0}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:.5rem;min-width:0}
+#name,.add{grid-column:1/-1}
+.add{background:var(--main);color:var(--on);font-weight:800;cursor:pointer}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;align-items:center;gap:.7rem;background:var(--card);border-inline-start:6px solid var(--c);border-radius:.5rem;padding:.6rem .8rem;margin-bottom:.5rem}
+li input{width:1.3rem;height:1.3rem;accent-color:var(--main)}
+li span{flex:1;overflow-wrap:anywhere}
+li small{display:block;color:var(--muted)}
+li.done b{text-decoration:line-through;opacity:.55}
+li button{border:0;background:none;color:var(--muted);cursor:pointer}
+</style>
+</head>
+<body>
+<!-- ===== 2) الهيكل (HTML) ===== -->
+<main>
+  <h1>Reem</h1>
+  <p id="date"></p>
+  <p id="count"></p>
+  <progress id="bar" max="1" value="0" aria-label="Progress"></progress>
+
+  <form id="form">
+    <input id="name" placeholder="What’s the task?" aria-label="Task" required>
+    <input id="time" type="time" aria-label="Time" required>
+    <select id="cat" aria-label="Category"></select>
+    <button class="add">Add task</button>
+  </form>
+
+  <ul id="list"></ul>
+</main>
+
+<script>
+/* ===== 3) المنطق (JavaScript) ===== */
+const cats = { "Work":"#3b6fd4", "Home":"#d08a1e", "Quran":"#1f9d6b", "Dua":"#8a5cc2", "Free time":"#d4547a", "Shopping":"#0f97a8", "Family":"#b5653a", "Other":"#7a8a88" };
+const today = new Date().toLocaleDateString("en-CA");
+
+// البيانات: كل مهمة = اسم + وقت + قسم + يوم إنجازها
+let tasks = [
+  ["Morning dua and adhkar","06:00","Dua"],
+  ["Work","08:00","Work"],
+  ["Tidy the house","17:00","Home"],
+  ["Daily Quran reading","19:30","Quran"],
+  ["Free time","21:00","Free time"]
+].map(([name,time,cat], i) => ({ id:i, name, time, cat, doneOn:"" }));
+
+// استرجاع المحفوظ (ويحوّل البيانات العربية القديمة للإنجليزي)
+const old = { "الدوام":"Work", "البيت":"Home", "القرآن":"Quran", "الدعاء":"Dua", "اللعب":"Free time", "أخرى":"Other",
+  "دعاء وأذكار الصباح":"Morning dua and adhkar", "ترتيب البيت":"Tidy the house", "ورد القرآن":"Daily Quran reading", "وقت اللعب":"Free time" };
+try { const s = localStorage.getItem("yawmi"); if (s) tasks = JSON.parse(s).map(t => ({ ...t, name: old[t.name] || t.name, cat: old[t.cat] || t.cat })); } catch (e) {}
+
+// إضافة التسوق والأهل مرة وحدة
+let added = false;
+try { added = !!localStorage.getItem("yawmi-v2"); } catch (e) {}
+if (!added) {
+  [["Go shopping","18:00","Shopping"], ["Sit with family","20:00","Family"]].forEach(([name,time,cat], i) => {
+    if (!tasks.some(t => t.name === name)) tasks.push({ id:"v2-" + i, name, time, cat, doneOn:"" });
+  });
+  save();
+  try { localStorage.setItem("yawmi-v2", "1"); } catch (e) {}
+}
+
+const $ = id => document.getElementById(id);
+Object.keys(cats).forEach(c => $("cat").add(new Option(c)));
+$("date").textContent = new Date().toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long" });
+
+function save() { try { localStorage.setItem("yawmi", JSON.stringify(tasks)); } catch (e) {} }
+
+// ترسم الشاشة من البيانات
+function render() {
+  $("list").innerHTML = "";
+  tasks.sort((a,b) => a.time.localeCompare(b.time));
+  tasks.forEach(t => {
+    const li = document.createElement("li");
+    li.style.setProperty("--c", cats[t.cat]);
+    li.className = t.doneOn === today ? "done" : "";
+    li.innerHTML = '<input type="checkbox" aria-label="Done"><span><b></b><small></small></span><button>Delete</button>';
+    li.querySelector("b").textContent = t.name;
+    li.querySelector("small").textContent = t.time + ", " + t.cat;
+    const box = li.querySelector("input");
+    box.checked = t.doneOn === today;
+    box.onchange = () => { t.doneOn = box.checked ? today : ""; save(); render(); };
+    li.querySelector("button").onclick = () => { tasks = tasks.filter(x => x !== t); save(); render(); };
+    $("list").append(li);
+  });
+  const done = tasks.filter(t => t.doneOn === today).length;
+  $("count").textContent = tasks.length ? done + " of " + tasks.length + " done" : "Add your first task";
+  $("bar").value = tasks.length ? done / tasks.length : 0;
+}
+
+// إضافة مهمة جديدة
+$("form").onsubmit = e => {
+  e.preventDefault();
+  tasks.push({ id:Date.now(), name:$("name").value.trim(), time:$("time").value, cat:$("cat").value, doneOn:"" });
+  $("name").value = "";
+  save(); render();
+};
+
+render();
+</script>
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
