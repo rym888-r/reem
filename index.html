@@ -133,7 +133,7 @@ async function remind() {
   const key = day() + due.map(t => t.id).join();
   try { if (!due.length || localStorage.getItem("reem-last") === key) return; localStorage.setItem("reem-last", key); } catch (e) {}
   const reg = await navigator.serviceWorker.ready;
-  reg.showNotification("لسا في مهام ما أنجزتيها يا ريم", { body: due.map(t => t.name).join("، "), icon: "icon-192.png", tag: "reem" });
+  reg.showNotification("لسا في مهام ما أنجزتيها يا ريم", { body: due.map(t => t.name).join("، "), icon: "icon-192.png", badge: "badge.png", tag: "reem" });
 }
 $("notify").onclick = async () => {
   if (!("Notification" in window)) return alert("Notifications are not supported here");
