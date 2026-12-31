@@ -49,6 +49,7 @@ li button{border:0;background:none;color:var(--muted);cursor:pointer}
     <button class="add">Add task</button>
   </form>
 
+  <button id="notify" type="button" style="width:100%;margin-bottom:.8rem">Enable reminders</button>
   <ul id="list"></ul>
 </main>
 
@@ -102,7 +103,7 @@ function render() {
     const box = li.querySelector("input");
     box.checked = t.doneOn === today;
     box.onchange = () => { t.doneOn = box.checked ? today : ""; save(); render(); };
-    li.querySelector("button").onclick = () => { tasks = tasks.filter(x => x !== t); save(); render(); };
+    li.querySelector("button").onclick = () => { if (!confirm("Delete this task?")) return; tasks = tasks.filter(x => x !== t); save(); render(); };
     $("list").append(li);
   });
   const done = tasks.filter(t => t.doneOn === today).length;
@@ -119,6 +120,32 @@ $("form").onsubmit = e => {
 };
 
 render();
+
+/* ===== التذكير ===== */
+const day = () => new Date().toLocaleDateString("en-CA");
+function share() { // نسخة من المهام يقرأها sw.js
+  if ("caches" in window) caches.open("reem-data").then(c => c.put("state", new Response(JSON.stringify(tasks))));
+}
+async function remind() {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const now = new Date().toTimeString().slice(0,5);
+  const due = tasks.filter(t => t.doneOn !== day() && t.time <= now);
+  const key = day() + due.map(t => t.id).join();
+  try { if (!due.length || localStorage.getItem("reem-last") === key) return; localStorage.setItem("reem-last", key); } catch (e) {}
+  const reg = await navigator.serviceWorker.ready;
+  reg.showNotification("لسا في مهام ما أنجزتيها يا ريم", { body: due.map(t => t.name).join("، "), icon: "icon-192.png", tag: "reem" });
+}
+$("notify").onclick = async () => {
+  if (!("Notification" in window)) return alert("Notifications are not supported here");
+  if (await Notification.requestPermission() !== "granted") return alert("Notifications are blocked");
+  try { const reg = await navigator.serviceWorker.ready; await reg.periodicSync.register("reem-check", { minInterval: 12*60*60*1000 }); } catch (e) {}
+  $("notify").textContent = "Reminders are on";
+  remind();
+};
+if (window.Notification && Notification.permission === "granted") $("notify").textContent = "Reminders are on";
+const plainSave = save;
+save = () => { plainSave(); share(); };
+share(); remind(); setInterval(remind, 60000);
 </script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
